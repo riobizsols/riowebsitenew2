@@ -694,60 +694,79 @@ async function sendDemoBookingNotificationEmail({
   console.log('[chatbot-demo-email] Notification sent', { to: recipients, messageId: info.messageId });
 }
 
-// Route to handle email sending
-app.post('/send-email', (req, res) => {
-    const { firstname, email, phone, message } = req.body;
+// Contact / home forms — Zoho (LANDING_EMAIL_*) preferred; Gmail was rejecting auth (535).
+// Never use the visitor address as From — SMTP requires the authenticated mailbox.
+app.post('/send-email', async (req, res) => {
+  const { firstname = '', email = '', phone = '', message = '' } = req.body || {};
 
-    console.log('[send-email] Request received:', { firstname, email, phone, messageLength: message?.length });
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-        console.error('[send-email] Missing EMAIL_USER or EMAIL_PASS in .env');
-        return res.status(500).json({ success: false, message: 'Server email config missing', error: 'EMAIL_USER or EMAIL_PASS not set' });
-    }
+  console.log('[send-email] Request received:', {
+    firstname,
+    email,
+    phone,
+    messageLength: message?.length,
+  });
 
-   // Create Nodemailer transporter
-    // const transporter = nodemailer.createTransport({
-    //     host: 'smtp.zoho.com', // Zoho SMTP server
-    //     port: 465,             // Use 465 for SSL or 587 for TLS
-    //     secure: true,          // True for SSL (465), False for TLS (587)
-    //     auth: {
-    //         user: process.env.EMAIL_USER, // Full Zoho email address
-    //         pass: process.env.EMAIL_PASS, // App-specific password
-    //     },
-    // });
-
-    // Gmail: use port 587 (STARTTLS) - many hosts block outbound 465
-    const transporter = createSmtpTransporter();
-
-    transporter.verify((error, success) => {
-        if (error) {
-            console.error('SMTP Connection Error:', error);
-        } else {
-            console.log('SMTP Connected Successfully!');
-        }
+  if (!hasLandingEmailConfig()) {
+    console.error(
+      '[send-email] Missing LANDING_EMAIL_USER/LANDING_EMAIL_PASS (or EMAIL_USER/EMAIL_PASS fallback) in .env'
+    );
+    return res.status(500).json({
+      success: false,
+      message: 'Server email config missing',
+      error: 'LANDING_EMAIL_* or EMAIL_* not set',
     });
-    
+  }
 
-    // Setup email data
+  const safeName = String(firstname).trim() || 'Website visitor';
+  const safeEmail = String(email).trim();
+  const safePhone = String(phone).trim() || 'Not provided';
+  const safeMessage = String(message).trim();
+
+  if (!safeEmail || !safeMessage) {
+    return res.status(400).json({
+      success: false,
+      message: 'Email and message are required',
+    });
+  }
+
+  try {
+    const transporter = createLandingSmtpTransporter();
+    const fromAddress = getLandingEmailFrom();
     const mailOptions = {
-        from:email,
-        to: productOwnerEmail,
-        replyTo: email,  // Customer's email for reply
-        subject: `Message from Rio Contact Form ${email} | ${phone}` ,
-        text: message,
+      from: `"RIO Website Contact" <${fromAddress}>`,
+      to: productOwnerEmail,
+      replyTo: safeEmail,
+      subject: `Contact form — ${safeName} | ${safeEmail} | ${safePhone}`,
+      text:
+        `New message from the website contact form.\n\n` +
+        `Name: ${safeName}\n` +
+        `Email: ${safeEmail}\n` +
+        `Phone: ${safePhone}\n\n` +
+        `Message:\n${safeMessage}\n`,
+      html:
+        `<p>New message from the website contact form.</p>` +
+        `<table border="1" cellspacing="0" cellpadding="8" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;">` +
+        `<tr><td><strong>Name</strong></td><td>${safeName}</td></tr>` +
+        `<tr><td><strong>Email</strong></td><td>${safeEmail}</td></tr>` +
+        `<tr><td><strong>Phone</strong></td><td>${safePhone}</td></tr>` +
+        `</table>` +
+        `<p style="margin-top:12px;"><strong>Message</strong></p>` +
+        `<p>${safeMessage.replace(/\n/g, '<br/>')}</p>`,
     };
-    
-    // Send email
-    transporter.sendMail(mailOptions, (error, info) => {
-        if (error) {
-            console.error('[send-email] Nodemailer error:', error.message);
-            console.error('[send-email] Full error:', error);
-            return res.status(500).json({ success: false, message: 'Error sending email', error: error.message });
-        }
-        console.log('[send-email] Sent successfully:', info.messageId);
-        res.status(200).json({ success: true, message: 'Email sent successfully!' });
-    });
-});
 
+    const info = await transporter.sendMail(mailOptions);
+    console.log('[send-email] Sent successfully:', info.messageId);
+    return res.status(200).json({ success: true, message: 'Email sent successfully!' });
+  } catch (error) {
+    console.error('[send-email] Nodemailer error:', error.message);
+    console.error('[send-email] Full error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error sending email',
+      error: error.message,
+    });
+  }
+});
 app.post('/api/pricing-request', async (req, res) => {
   const {
     fullName2 = '',
@@ -1475,7 +1494,7 @@ const PORT = process.env.PORT || 3003;
 function logStartupBanner() {
   console.log(`Server running on port ${process.env.PORT || PORT}`);
   if (!hasValue(process.env.EMAIL_USER) || !hasValue(process.env.EMAIL_PASS)) {
-    console.warn('Warning: EMAIL_USER or EMAIL_PASS not set in .env – /send-email will return 500 until fixed.');
+    console.warn('Warning: LANDING_EMAIL_* (or EMAIL_*) not set – /send-email and landing forms will return 500 until fixed.');
   }
   const startupChecklist = {
     Backend: 'OK',

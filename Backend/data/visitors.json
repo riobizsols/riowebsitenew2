@@ -65,54 +65,54 @@
     "behavior": {
       "pagesVisited": [
         {
-          "page": "App Load",
-          "timestamp": "2026-11-27T12:53:38.023Z"
-        },
-        {
           "page": "Production OEE | RIO EAM | Riobizsols",
-          "timestamp": "2026-11-27T13:02:11.158Z"
+          "timestamp": "2026-11-28T19:09:21.354Z"
         },
         {
           "page": "App Load",
-          "timestamp": "2026-11-27T13:02:15.958Z"
+          "timestamp": "2026-11-28T19:09:22.455Z"
         },
         {
           "page": "Production OEE | RIO EAM | Riobizsols",
-          "timestamp": "2026-11-27T13:28:22.377Z"
+          "timestamp": "2026-11-28T19:09:37.015Z"
         },
         {
-          "page": "Production OEE | RIO EAM | Riobizsols",
-          "timestamp": "2026-11-27T14:22:56.911Z"
+          "page": "Contact RIO EAM | Request Demo or Proposal",
+          "timestamp": "2026-11-28T19:13:33.357Z"
         },
         {
           "page": "RIO BizSols | Enterprise Software & AI Business Solutions",
-          "timestamp": "2026-11-27T14:22:57.086Z"
+          "timestamp": "2026-11-28T19:13:39.260Z"
+        },
+        {
+          "page": "About RioBizSols | Digital Solutions & Business Transformation Partner",
+          "timestamp": "2026-11-28T19:13:39.634Z"
         },
         {
           "page": "App Load",
-          "timestamp": "2026-11-27T14:22:58.677Z"
+          "timestamp": "2026-11-28T19:13:40.321Z"
         },
         {
-          "page": "Production OEE | RIO EAM | Riobizsols",
-          "timestamp": "2026-11-27T14:25:13.586Z"
+          "page": "RIO BizSols | Enterprise Software & AI Business Solutions",
+          "timestamp": "2026-11-28T19:13:42.151Z"
         },
         {
           "page": "App Load",
-          "timestamp": "2026-11-27T14:25:15.066Z"
+          "timestamp": "2026-11-28T19:13:43.359Z"
         },
         {
-          "page": "Production OEE | RIO EAM | Riobizsols",
-          "timestamp": "2026-11-27T14:25:15.111Z",
+          "page": "RIO BizSols | Enterprise Software & AI Business Solutions",
+          "timestamp": "2026-11-28T19:15:48.595Z",
           "data": {
-            "url": "http://localhost:3000/eam-production#industries",
-            "title": "Production OEE | RIO EAM | Riobizsols"
+            "url": "http://localhost:3000/",
+            "title": "RIO BizSols | Enterprise Software & AI Business Solutions"
           }
         }
       ],
       "servicesInterested": [],
       "engagementScore": 0,
       "scrollDepth": 100,
-      "timeOnSite": 22394054,
+      "timeOnSite": 22497929,
       "formSubmitted": true,
       "ctaClicked": [
         {
@@ -137,7 +137,7 @@
         }
       ]
     },
-    "lastActivity": "2026-11-27T14:25:15.111Z",
+    "lastActivity": "2026-11-28T19:15:48.595Z",
     "createdAt": "2026-05-12T11:46:31.381Z"
   },
   {

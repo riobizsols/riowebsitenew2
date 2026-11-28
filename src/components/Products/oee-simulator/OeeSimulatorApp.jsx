@@ -463,7 +463,7 @@ export default function OeeSimulatorApp() {
         <title>Production OEE | RIO EAM | Riobizsols</title>
         <meta
           name="description"
-          content="Interactive Production OEE experience for manufacturing, NGP, pharma, food, healthcare and hospitality. Dial Availability, Performance and Quality and watch the score move live."
+          content="Interactive Production OEE experience for automotive, food, pharma, textile, metal, electronics, plastics and chemicals. Dial Availability, Performance and Quality and watch the score move live."
         />
         <link rel="canonical" href={`https://riobizsols.com${LANDING_PATH}`} />
         <meta property="og:title" content="Production OEE | RIO EAM" />
@@ -624,41 +624,38 @@ export default function OeeSimulatorApp() {
                   </div>
                 </div>
 
-                <div className="oee-sim-sliders">
+                <div className="oee-sim-inputs">
                   <label className="oee-sim-field">
                     <span>
-                      Planned time <em>{inputs.plannedMinutes} min</em>
+                      Planned time <em>min</em>
                     </span>
                     <input
-                      type="range"
-                      min={60}
-                      max={industry.id === 'ngp' ? 1440 : 720}
-                      step={15}
+                      type="number"
+                      min={1}
+                      step={1}
                       value={inputs.plannedMinutes}
                       onChange={(e) => updateInput('plannedMinutes', e.target.value)}
                     />
                   </label>
                   <label className="oee-sim-field">
                     <span>
-                      Downtime <em>{inputs.downtimeMinutes} min</em>
+                      Downtime <em>min</em>
                     </span>
                     <input
-                      type="range"
+                      type="number"
                       min={0}
-                      max={Math.max(30, inputs.plannedMinutes - 15)}
-                      step={5}
+                      step={1}
                       value={inputs.downtimeMinutes}
                       onChange={(e) => updateInput('downtimeMinutes', e.target.value)}
                     />
                   </label>
                   <label className="oee-sim-field">
                     <span>
-                      Actual output <em>{inputs.actualProd} {industry.unitLabel}</em>
+                      Actual output <em>{industry.unitLabel}</em>
                     </span>
                     <input
-                      type="range"
+                      type="number"
                       min={0}
-                      max={Math.max(inputs.targetProd * 1.3, inputs.actualProd, 10)}
                       step={1}
                       value={inputs.actualProd}
                       onChange={(e) => updateInput('actualProd', e.target.value)}
@@ -666,12 +663,11 @@ export default function OeeSimulatorApp() {
                   </label>
                   <label className="oee-sim-field">
                     <span>
-                      Target output <em>{inputs.targetProd}</em>
+                      Target output <em>{industry.unitLabel}</em>
                     </span>
                     <input
-                      type="range"
+                      type="number"
                       min={1}
-                      max={Math.max(inputs.targetProd * 1.5, 20)}
                       step={1}
                       value={inputs.targetProd}
                       onChange={(e) => updateInput('targetProd', e.target.value)}
@@ -679,20 +675,19 @@ export default function OeeSimulatorApp() {
                   </label>
                   <label className="oee-sim-field">
                     <span>
-                      Defective / scrap <em>{inputs.defectiveProd}</em>
+                      Defective / scrap <em>{industry.unitLabel}</em>
                     </span>
                     <input
-                      type="range"
+                      type="number"
                       min={0}
-                      max={Math.max(inputs.actualProd, 1)}
                       step={1}
-                      value={Math.min(inputs.defectiveProd, inputs.actualProd)}
+                      value={inputs.defectiveProd}
                       onChange={(e) => updateInput('defectiveProd', e.target.value)}
                     />
                   </label>
                   <label className="oee-sim-field">
                     <span>
-                      Ideal cycle time <em>{inputs.idealCycleTime} min/unit</em>
+                      Ideal cycle time <em>min/unit</em>
                     </span>
                     <input
                       type="number"

@@ -743,6 +743,19 @@
   gap: 0.5rem;
 }
 
+.oee-sim-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.15rem 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+@media (max-width: 520px) {
+  .oee-sim-inputs {
+    grid-template-columns: 1fr;
+  }
+}
+
 .oee-sim-field select,
 .oee-sim-field input[type='number'],
 .oee-sim-form input,
@@ -757,9 +770,14 @@
   color: var(--ink);
 }
 
-.oee-sim-field input[type='range'] {
-  width: 100%;
-  accent-color: var(--teal);
+.oee-sim-field input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+.oee-sim-field input[type='number']::-webkit-outer-spin-button,
+.oee-sim-field input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .oee-sim-scenarios {
