@@ -341,7 +341,12 @@ function resolveLandingProduct(body = {}) {
 function resolvePricingRequestSubject(body = {}) {
   const product = resolveLandingProduct(body);
   const requestType = String(body.request_type || '').trim().toLowerCase();
-  const label = requestType === 'pricing' ? 'Pricing' : 'Demo';
+  const label =
+    requestType === 'pricing'
+      ? 'Pricing'
+      : requestType === 'guide'
+        ? 'Guide Download'
+        : 'Demo';
   return `${product} ${label} Request - ${body.company2 || 'Unknown company'}`;
 }
 
@@ -810,7 +815,9 @@ app.post('/api/pricing-request', async (req, res) => {
     const transporter = createLandingSmtpTransporter();
     const productLabel = resolveLandingProduct(req.body);
     const requestType = String(request_type || '').trim().toLowerCase();
-    const requestLabel = requestType === 'pricing' ? 'pricing' : 'demo';
+    const requestLabel =
+      requestType === 'pricing' ? 'pricing' : requestType === 'guide' ? 'guide download' : 'demo';
+    const jobTitle = String(req.body?.jobTitle || req.body?.job_title || '').trim();
     const mailOptions = {
       from: getLandingEmailFrom(),
       to: pricingRequestRecipient,
@@ -821,7 +828,8 @@ app.post('/api/pricing-request', async (req, res) => {
         `Full Name: ${fullName2}\n` +
         `Company Name: ${company2}\n` +
         `Work Email: ${email2}\n` +
-        `Phone Number: ${phone2}\n` +
+        `Job Title: ${jobTitle || '-'}\n` +
+        `Phone Number: ${phone2 || '-'}\n` +
         `Country: ${country2}\n` +
         `Industry: ${industry}\n` +
         `Number of Sites: ${sites}\n` +
@@ -841,7 +849,8 @@ app.post('/api/pricing-request', async (req, res) => {
         `<tr><td><strong>Full Name</strong></td><td>${String(fullName2)}</td></tr>` +
         `<tr><td><strong>Company Name</strong></td><td>${String(company2)}</td></tr>` +
         `<tr><td><strong>Work Email</strong></td><td>${String(email2)}</td></tr>` +
-        `<tr><td><strong>Phone Number</strong></td><td>${String(phone2)}</td></tr>` +
+        `<tr><td><strong>Job Title</strong></td><td>${jobTitle || '-'}</td></tr>` +
+        `<tr><td><strong>Phone Number</strong></td><td>${String(phone2 || '-')}</td></tr>` +
         `<tr><td><strong>Country</strong></td><td>${String(country2)}</td></tr>` +
         `<tr><td><strong>Industry</strong></td><td>${String(industry)}</td></tr>` +
         `<tr><td><strong>Number of Sites</strong></td><td>${String(sites)}</td></tr>` +

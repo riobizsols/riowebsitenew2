@@ -12,12 +12,9 @@ import {
   validateFullName,
   validateCompany,
   validateEmail,
-  validatePhone,
   firstFieldError,
-  sanitizePhoneInput,
   sanitizeNameInput,
   sanitizeCompanyInput,
-  sanitizeMessageInput,
 } from '../eam-landing/utils/formValidation';
 import { captureUtmParams } from '../eam-landing/utils/utm';
 import { savePendingLead, redirectToThankYou } from '../../../utils/landingThankYou';
@@ -25,6 +22,8 @@ import './OeeSimulatorApp.css';
 
 const LANDING_PATH = '/eam-production';
 const LEAD_POPUP_DELAY_MS = 7000;
+const OEE_GUIDE_PDF = '/pdfs/rio-eam-oee-calculator-guide.pdf';
+const OEE_GUIDE_TITLE = 'RIO EAM OEE Calculator Guide';
 
 function AnimatedNumber({ value, decimals = 1, suffix = '' }) {
   const [display, setDisplay] = useState(value);
@@ -107,10 +106,15 @@ const emptyLead = {
   fullName2: '',
   company2: '',
   email2: '',
-  phone2: '',
-  countryCode: '+91',
-  message: '',
+  jobTitle: '',
 };
+
+function validateJobTitle(value) {
+  const v = String(value || '').trim();
+  if (!v) return 'Job title is required';
+  if (v.length < 2) return 'Enter a valid job title';
+  return '';
+}
 
 function LeadFormFields({
   lead,
@@ -127,7 +131,7 @@ function LeadFormFields({
     <form className="oee-sim-form" onSubmit={onLeadSubmit} noValidate>
       {result ? (
         <p className="oee-sim-lead-snapshot oee-sim-form-full">
-          Latest board: <strong>{result.oee}% OEE</strong>
+          Your score: <strong>{result.oee}% OEE</strong>
           {industry ? ` · ${industry.label}` : ''}
           {machine ? ` · ${machine.name}` : ''}
         </p>
@@ -144,17 +148,6 @@ function LeadFormFields({
         {leadErrors.fullName2 ? <em>{leadErrors.fullName2}</em> : null}
       </label>
       <label>
-        <span>Company</span>
-        <input
-          name="company2"
-          value={lead.company2}
-          onChange={onLeadChange}
-          autoComplete="organization"
-          required
-        />
-        {leadErrors.company2 ? <em>{leadErrors.company2}</em> : null}
-      </label>
-      <label>
         <span>Work email</span>
         <input
           type="email"
@@ -167,39 +160,26 @@ function LeadFormFields({
         {leadErrors.email2 ? <em>{leadErrors.email2}</em> : null}
       </label>
       <label>
-        <span>Phone</span>
-        <div className="oee-sim-phone">
-          <select
-            name="countryCode"
-            value={lead.countryCode}
-            onChange={onLeadChange}
-            aria-label="Country code"
-          >
-            <option value="+91">+91</option>
-            <option value="+1">+1</option>
-            <option value="+44">+44</option>
-            <option value="+971">+971</option>
-            <option value="+65">+65</option>
-          </select>
-          <input
-            name="phone2"
-            value={lead.phone2}
-            onChange={onLeadChange}
-            autoComplete="tel"
-            required
-          />
-        </div>
-        {leadErrors.phone2 ? <em>{leadErrors.phone2}</em> : null}
-      </label>
-      <label className="oee-sim-form-full">
-        <span>Anything we should know? (optional)</span>
-        <textarea
-          name="message"
-          rows={3}
-          value={lead.message}
+        <span>Company</span>
+        <input
+          name="company2"
+          value={lead.company2}
           onChange={onLeadChange}
-          placeholder="Sites, assets, timing…"
+          autoComplete="organization"
+          required
         />
+        {leadErrors.company2 ? <em>{leadErrors.company2}</em> : null}
+      </label>
+      <label>
+        <span>Job title</span>
+        <input
+          name="jobTitle"
+          value={lead.jobTitle}
+          onChange={onLeadChange}
+          autoComplete="organization-title"
+          required
+        />
+        {leadErrors.jobTitle ? <em>{leadErrors.jobTitle}</em> : null}
       </label>
       {leadError ? <p className="oee-sim-form-error">{leadError}</p> : null}
       <button
@@ -207,9 +187,12 @@ function LeadFormFields({
         className="oee-sim-btn oee-sim-btn--primary oee-sim-form-submit"
         disabled={submitting}
       >
-        {submitting ? 'Sending…' : 'Send message'}
+        {submitting ? 'Preparing guide…' : 'Download free guide'}
       </button>
-      <p className="oee-sim-form-note">We&apos;ll only use this to follow up on your note.</p>
+      <p className="oee-sim-form-note">
+        We&apos;ll share your details with our team, and your OEE Calculator Guide
+        download will begin shortly.
+      </p>
     </form>
   );
 }
@@ -381,27 +364,14 @@ export default function OeeSimulatorApp() {
     fullName2: validateFullName(form.fullName2),
     company2: validateCompany(form.company2),
     email2: validateEmail(form.email2),
-    phone2: validatePhone(form.phone2, {
-      required: true,
-      countryCode: form.countryCode,
-    }),
+    jobTitle: validateJobTitle(form.jobTitle),
   });
 
   const onLeadChange = (e) => {
     const { name, value } = e.target;
     let next = value;
-    if (name === 'fullName2') next = sanitizeNameInput(value);
+    if (name === 'fullName2' || name === 'jobTitle') next = sanitizeNameInput(value);
     if (name === 'company2') next = sanitizeCompanyInput(value);
-    if (name === 'phone2') next = sanitizePhoneInput(value, lead.countryCode);
-    if (name === 'message') next = sanitizeMessageInput(value);
-    if (name === 'countryCode') {
-      setLead((prev) => ({
-        ...prev,
-        countryCode: value,
-        phone2: sanitizePhoneInput(prev.phone2, value),
-      }));
-      return;
-    }
     setLead((prev) => ({ ...prev, [name]: next }));
     if (leadErrors[name]) {
       setLeadErrors((prev) => ({
@@ -427,15 +397,22 @@ export default function OeeSimulatorApp() {
       : 'OEE sim | no run yet';
 
     const payload = {
-      ...lead,
+      fullName2: lead.fullName2,
+      company2: lead.company2,
+      email2: lead.email2,
+      jobTitle: lead.jobTitle.trim(),
+      phone2: '',
       industry: industry?.label || 'Manufacturing',
       country2: 'India',
       sites: '1',
       assets: '100-500',
       product: 'EAM Production OEE',
-      request_type: 'demo',
-      phone2: `${lead.countryCode} ${lead.phone2}`.trim(),
-      message: [lead.message.trim(), simSummary].filter(Boolean).join('\n\n'),
+      request_type: 'guide',
+      message: [
+        `Requested: ${OEE_GUIDE_TITLE}`,
+        `Job title: ${lead.jobTitle.trim()}`,
+        simSummary,
+      ].join('\n'),
       ...captureUtmParams(),
       landing_page: typeof window !== 'undefined' ? window.location.href : '',
       referrer: typeof document !== 'undefined' ? document.referrer : '',
@@ -445,12 +422,14 @@ export default function OeeSimulatorApp() {
     try {
       savePendingLead({
         ...payload,
-        trackingEvent: 'eam_oee_simulator_lead',
+        trackingEvent: 'eam_oee_guide_download',
+        guideDownloadUrl: OEE_GUIDE_PDF,
+        guideDownloadTitle: OEE_GUIDE_TITLE,
       });
       redirectToThankYou(LANDING_PATH);
     } catch (err) {
       console.error(err);
-      setLeadError('Unable to send your request right now. Please try again.');
+      setLeadError('Unable to prepare your guide right now. Please try again.');
       setSubmitting(false);
     }
   };
@@ -920,11 +899,11 @@ export default function OeeSimulatorApp() {
             </button>
             <div className="oee-sim-modal-scroll">
               <div className="oee-sim-modal-head">
-                <p className="oee-sim-kicker">Next step</p>
-                <h2 id="oee-lead-title">Connect with us</h2>
+                <p className="oee-sim-kicker">Your score is ready</p>
+                <h2 id="oee-lead-title">Download the free OEE Calculator Guide</h2>
                 <p>
-                  Share a few details and we&apos;ll continue the conversation on
-                  Production OEE for your industry.
+                  Leave your name, work email, company, and job title to get the
+                  guide PDF — then keep exploring your OEE board.
                 </p>
               </div>
               <LeadFormFields
@@ -947,7 +926,7 @@ export default function OeeSimulatorApp() {
         <div className="oee-sim-float">
           {tooltipOpen ? (
             <div className="oee-sim-float-tooltip" role="tooltip">
-              <span>Connect with us</span>
+              <span>Get the free OEE guide</span>
               <button
                 type="button"
                 className="oee-sim-float-tooltip-close"
@@ -962,7 +941,7 @@ export default function OeeSimulatorApp() {
             type="button"
             className="oee-sim-float-btn"
             onClick={openLeadModal}
-            aria-label="Connect with us"
+            aria-label="Download free OEE Calculator Guide"
           >
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
               <path

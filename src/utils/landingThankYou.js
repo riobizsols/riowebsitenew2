@@ -73,7 +73,14 @@ export function clearLeadInFlight(submissionId) {
 
 export function buildPricingApiPayload(pending) {
   if (!pending) return null;
-  const { submissionId, trackingEvent, savedAt, ...apiPayload } = pending;
+  const {
+    submissionId,
+    trackingEvent,
+    savedAt,
+    guideDownloadUrl,
+    guideDownloadTitle,
+    ...apiPayload
+  } = pending;
   return apiPayload;
 }
 

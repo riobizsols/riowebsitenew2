@@ -9,6 +9,23 @@ const getDismissKey = (variantKey) => `${DISMISS_KEY}_${variantKey}`;
 
 const contentVariants = [
   {
+    key: 'eam_production',
+    match: (path) =>
+      path === '/eam-production' ||
+      path.startsWith('/eam-production/') ||
+      path.includes('/eam-production'),
+    badge: 'Before you go',
+    title: 'Take the free OEE Calculator Guide',
+    body: 'A practical plant-floor guide to Availability, Performance, Quality, and how OEE is calculated in RIO EAM.',
+    bullets: [
+      'OEE formula explained for production teams',
+      'What to capture for A · P · Q on the shop floor',
+      'Free PDF — no sales pitch required',
+    ],
+    primaryLabel: 'Get the free guide',
+    primaryHref: '/eam-production#industries',
+  },
+  {
     key: 'rio_alm',
     match: (path) => path.startsWith('/products/rio-eam'),
     badge: 'Rio EAM',
@@ -97,11 +114,15 @@ const contentVariants = [
 const defaultContent = {
   key: 'default',
   badge: 'Before you go',
-  title: 'Get a 15-minute site audit',
-  body: 'Share your goals and we will send quick wins tailored to your funnel.',
-  bullets: ['Inbound funnel review', 'Conversion quick wins', 'No cost, no spam'],
-  primaryLabel: 'Book a call',
-  primaryHref: '/contact'
+  title: 'Take the free OEE Calculator Guide',
+  body: 'See how Availability × Performance × Quality become one OEE score — built for plant and production managers.',
+  bullets: [
+    'Clear OEE formulas for the shop floor',
+    'What data to enter for Performance and Quality',
+    'Free PDF guide from RIO EAM',
+  ],
+  primaryLabel: 'Get the free guide',
+  primaryHref: '/eam-production#industries',
 };
 
 const getContentForPath = (pathname) => {
