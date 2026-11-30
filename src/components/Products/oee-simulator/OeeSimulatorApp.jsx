@@ -7,7 +7,7 @@ import {
   defaultMachineForIndustry,
   inputsFromMachine,
 } from './data/industries';
-import { computeFromInputs, toneForPct } from './utils/oeeCalc';
+import { computeFromInputs, normalizeInputs, toneForPct } from './utils/oeeCalc';
 import {
   validateFullName,
   validateCompany,
@@ -189,10 +189,6 @@ function LeadFormFields({
       >
         {submitting ? 'Preparing guide…' : 'Download free guide'}
       </button>
-      <p className="oee-sim-form-note">
-        We&apos;ll share your details with our team, and your OEE Calculator Guide
-        download will begin shortly.
-      </p>
     </form>
   );
 }
@@ -308,10 +304,27 @@ export default function OeeSimulatorApp() {
     setSetupModalOpen(true);
   };
 
+  const publishInputs = (nextInputs) => {
+    const normalized = normalizeInputs(nextInputs || {});
+    const published = {
+      plannedMinutes: normalized.plannedMinutes,
+      downtimeMinutes: normalized.downtimeMinutes,
+      actualProd: normalized.actualProd,
+      targetProd: normalized.targetProd,
+      defectiveProd: normalized.defectiveProd,
+      idealCycleTime: normalized.idealCycleTime,
+    };
+    setInputs(published);
+    setPublishedInputs(published);
+  };
+
   const applyScenario = (id) => {
     if (!machine) return;
     setScenarioId(id);
-    setInputs(inputsFromMachine(machine, id));
+    const next = inputsFromMachine(machine, id);
+    setInputs(next);
+    // Keep live console in sync when scenario changes after a run
+    setPublishedInputs((prev) => (prev ? next : null));
   };
 
   const selectLine = (id) => {
@@ -321,29 +334,105 @@ export default function OeeSimulatorApp() {
     setLineId(nextLine?.id || '');
     setMachineId(nextMachine?.id || '');
     setScenarioId('healthy');
-    setInputs(inputsFromMachine(nextMachine, 'healthy'));
+    const next = inputsFromMachine(nextMachine, 'healthy');
+    setInputs(next);
+    // Clear stale score when machine/line changes
+    setPublishedInputs(null);
+    setPhase('setup');
+    resetLeadOffer();
   };
 
   const selectMachine = (id) => {
-    const next = line?.machines?.find((m) => m.id === id) || line?.machines?.[0];
-    setMachineId(next?.id || '');
+    const nextMachine = line?.machines?.find((m) => m.id === id) || line?.machines?.[0];
+    setMachineId(nextMachine?.id || '');
     setScenarioId('healthy');
-    setInputs(inputsFromMachine(next, 'healthy'));
+    const next = inputsFromMachine(nextMachine, 'healthy');
+    setInputs(next);
+    setPublishedInputs(null);
+    setPhase('setup');
+    resetLeadOffer();
+  };
+
+  const parseInputValue = (key, raw) => {
+    const text = String(raw ?? '').trim();
+    // Allow clearing the field while typing (avoid sticky leading "0" → "0480")
+    if (text === '') return '';
+    if (key === 'idealCycleTime') {
+      if (!/^\d*\.?\d*$/.test(text)) return null;
+      const n = Number(text);
+      return Number.isFinite(n) ? text : null;
+    }
+    // Strip leading zeros for whole-number fields ("0480" → "480")
+    const cleaned = text.replace(/^0+(?=\d)/, '');
+    if (!/^\d*$/.test(cleaned)) return null;
+    if (cleaned === '') return 0;
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : null;
   };
 
   const updateInput = (key, raw) => {
-    const n = Number(raw);
-    setInputs((prev) => ({
-      ...prev,
-      [key]: Number.isFinite(n) ? n : 0,
-    }));
+    const parsed = parseInputValue(key, raw);
+    if (parsed === null) return;
+    setInputs((prev) => {
+      const merged = { ...prev, [key]: parsed };
+      // Keep draft empty string in the field; only normalize numeric values for live score
+      const forMath = {
+        ...merged,
+        plannedMinutes: merged.plannedMinutes === '' ? 0 : Number(merged.plannedMinutes) || 0,
+        downtimeMinutes: merged.downtimeMinutes === '' ? 0 : Number(merged.downtimeMinutes) || 0,
+        actualProd: merged.actualProd === '' ? 0 : Number(merged.actualProd) || 0,
+        targetProd: merged.targetProd === '' ? 0 : Number(merged.targetProd) || 0,
+        defectiveProd: merged.defectiveProd === '' ? 0 : Number(merged.defectiveProd) || 0,
+        idealCycleTime:
+          merged.idealCycleTime === '' ? 0 : Number(merged.idealCycleTime) || 0,
+      };
+      const normalized = normalizeInputs(forMath);
+      setPublishedInputs((prevPub) =>
+        prevPub
+          ? {
+              plannedMinutes: normalized.plannedMinutes,
+              downtimeMinutes: normalized.downtimeMinutes,
+              actualProd: normalized.actualProd,
+              targetProd: normalized.targetProd,
+              defectiveProd: normalized.defectiveProd,
+              idealCycleTime: normalized.idealCycleTime,
+            }
+          : null
+      );
+      return merged;
+    });
     setScenarioId('custom');
+  };
+
+  const commitInput = (key) => {
+    setInputs((prev) => {
+      if (!prev) return prev;
+      const normalized = normalizeInputs({
+        ...prev,
+        plannedMinutes: prev.plannedMinutes === '' ? 0 : prev.plannedMinutes,
+        downtimeMinutes: prev.downtimeMinutes === '' ? 0 : prev.downtimeMinutes,
+        actualProd: prev.actualProd === '' ? 0 : prev.actualProd,
+        targetProd: prev.targetProd === '' ? 0 : prev.targetProd,
+        defectiveProd: prev.defectiveProd === '' ? 0 : prev.defectiveProd,
+        idealCycleTime: prev.idealCycleTime === '' ? 0 : prev.idealCycleTime,
+      });
+      const next = {
+        plannedMinutes: normalized.plannedMinutes,
+        downtimeMinutes: normalized.downtimeMinutes,
+        actualProd: normalized.actualProd,
+        targetProd: normalized.targetProd,
+        defectiveProd: normalized.defectiveProd,
+        idealCycleTime: normalized.idealCycleTime,
+      };
+      setPublishedInputs((prevPub) => (prevPub ? next : null));
+      return { ...prev, ...next };
+    });
   };
 
   const runBoard = () => {
     if (!inputs) return;
     pendingScrollToResults.current = true;
-    setPublishedInputs({ ...inputs });
+    publishInputs(inputs);
     setPhase('results');
     setSetupModalOpen(true);
     leadAutoShownRef.current = false;
@@ -609,11 +698,13 @@ export default function OeeSimulatorApp() {
                       Planned time <em>min</em>
                     </span>
                     <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={inputs.plannedMinutes}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={inputs.plannedMinutes === '' || inputs.plannedMinutes == null ? '' : inputs.plannedMinutes}
                       onChange={(e) => updateInput('plannedMinutes', e.target.value)}
+                      onBlur={() => commitInput('plannedMinutes')}
+                      onFocus={(e) => e.target.select()}
                     />
                   </label>
                   <label className="oee-sim-field">
@@ -621,11 +712,13 @@ export default function OeeSimulatorApp() {
                       Downtime <em>min</em>
                     </span>
                     <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={inputs.downtimeMinutes}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={inputs.downtimeMinutes === '' || inputs.downtimeMinutes == null ? '' : inputs.downtimeMinutes}
                       onChange={(e) => updateInput('downtimeMinutes', e.target.value)}
+                      onBlur={() => commitInput('downtimeMinutes')}
+                      onFocus={(e) => e.target.select()}
                     />
                   </label>
                   <label className="oee-sim-field">
@@ -633,11 +726,13 @@ export default function OeeSimulatorApp() {
                       Actual output <em>{industry.unitLabel}</em>
                     </span>
                     <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={inputs.actualProd}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={inputs.actualProd === '' || inputs.actualProd == null ? '' : inputs.actualProd}
                       onChange={(e) => updateInput('actualProd', e.target.value)}
+                      onBlur={() => commitInput('actualProd')}
+                      onFocus={(e) => e.target.select()}
                     />
                   </label>
                   <label className="oee-sim-field">
@@ -645,11 +740,13 @@ export default function OeeSimulatorApp() {
                       Target output <em>{industry.unitLabel}</em>
                     </span>
                     <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={inputs.targetProd}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={inputs.targetProd === '' || inputs.targetProd == null ? '' : inputs.targetProd}
                       onChange={(e) => updateInput('targetProd', e.target.value)}
+                      onBlur={() => commitInput('targetProd')}
+                      onFocus={(e) => e.target.select()}
                     />
                   </label>
                   <label className="oee-sim-field">
@@ -657,11 +754,13 @@ export default function OeeSimulatorApp() {
                       Defective / scrap <em>{industry.unitLabel}</em>
                     </span>
                     <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={inputs.defectiveProd}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={inputs.defectiveProd === '' || inputs.defectiveProd == null ? '' : inputs.defectiveProd}
                       onChange={(e) => updateInput('defectiveProd', e.target.value)}
+                      onBlur={() => commitInput('defectiveProd')}
+                      onFocus={(e) => e.target.select()}
                     />
                   </label>
                   <label className="oee-sim-field">
@@ -669,11 +768,12 @@ export default function OeeSimulatorApp() {
                       Ideal cycle time <em>min/unit</em>
                     </span>
                     <input
-                      type="number"
-                      min={0.01}
-                      step={0.01}
-                      value={inputs.idealCycleTime}
+                      type="text"
+                      inputMode="decimal"
+                      value={inputs.idealCycleTime === '' || inputs.idealCycleTime == null ? '' : inputs.idealCycleTime}
                       onChange={(e) => updateInput('idealCycleTime', e.target.value)}
+                      onBlur={() => commitInput('idealCycleTime')}
+                      onFocus={(e) => e.target.select()}
                     />
                   </label>
                 </div>
@@ -719,11 +819,13 @@ export default function OeeSimulatorApp() {
                     <Gauge pct={result.oee} tone={oeeTone} />
                     <div className="oee-sim-headline">
                       <p className={`oee-sim-verdict oee-sim-verdict--${oeeTone}`}>
-                        {result.oee >= 85
-                          ? 'Strong shift — Availability, Performance and Quality are aligned.'
-                          : result.oee >= 65
-                            ? 'Mid-pack — downtime or scrap is pulling the score down.'
-                            : 'Heavy losses — most of the OEE gap is visible in A, P or Q.'}
+                        {result.performance_over_100
+                          ? 'Performance math exceeds 100% — check ideal cycle time or actual counts.'
+                          : result.oee >= 85
+                            ? 'Strong shift — Availability, Performance and Quality are aligned.'
+                            : result.oee >= 65
+                              ? 'Mid-pack — downtime or scrap is pulling the score down.'
+                              : 'Heavy losses — most of the OEE gap is visible in A, P or Q.'}
                       </p>
                       <div className="oee-sim-console-formula">
                         <span>{result.availability}% A</span>
@@ -748,7 +850,11 @@ export default function OeeSimulatorApp() {
                       label="Performance"
                       value={result.performance}
                       tone={toneForPct(result.performance)}
-                      formula="Ideal cycle × Actual ÷ Available time"
+                      formula={
+                        result.performance_over_100
+                          ? `Raw ${result.performance_raw}% (capped at 100% for OEE) · check ideal cycle`
+                          : 'Ideal cycle × Actual ÷ Available time'
+                      }
                     />
                     <MetricBar
                       label="Quality"
@@ -765,7 +871,9 @@ export default function OeeSimulatorApp() {
                     </div>
                     <div className="oee-sim-stat">
                       <span>Achievement</span>
-                      <strong>{result.achievement_pct}%</strong>
+                      <strong>
+                        {result.achievement_pct == null ? 'N/A' : `${result.achievement_pct}%`}
+                      </strong>
                     </div>
                     <div className="oee-sim-stat">
                       <span>Actual / Target</span>
@@ -834,11 +942,13 @@ export default function OeeSimulatorApp() {
               <Gauge pct={result.oee} tone={oeeTone} />
               <div className="oee-sim-headline">
                 <p className={`oee-sim-verdict oee-sim-verdict--${oeeTone}`}>
-                  {result.oee >= 85
-                    ? 'Strong shift — Availability, Performance and Quality are aligned.'
-                    : result.oee >= 65
-                      ? 'Mid-pack — downtime or scrap is pulling the score down.'
-                      : 'Heavy losses — most of the OEE gap is visible in A, P or Q.'}
+                  {result.performance_over_100
+                    ? 'Performance math exceeds 100% — check ideal cycle time or actual counts.'
+                    : result.oee >= 85
+                      ? 'Strong shift — Availability, Performance and Quality are aligned.'
+                      : result.oee >= 65
+                        ? 'Mid-pack — downtime or scrap is pulling the score down.'
+                        : 'Heavy losses — most of the OEE gap is visible in A, P or Q.'}
                 </p>
                 <div className="oee-sim-console-formula">
                   <span>{result.availability}% A</span>
@@ -862,7 +972,11 @@ export default function OeeSimulatorApp() {
                 label="Performance"
                 value={result.performance}
                 tone={toneForPct(result.performance)}
-                formula="Ideal cycle × Actual ÷ Available time"
+                formula={
+                  result.performance_over_100
+                    ? `Raw ${result.performance_raw}% (capped at 100% for OEE) · check ideal cycle`
+                    : 'Ideal cycle × Actual ÷ Available time'
+                }
               />
               <MetricBar
                 label="Quality"
