@@ -31,14 +31,19 @@ function DeferredExtras() {
   );
 }
 
-/** Footer loads immediately; popups deferred to reduce CLS and main-thread work. */
+/** Footer loads immediately; popups deferred to reduce CLS and main-thread work.
+ *  Keep ExitIntent / WhatsApp outside `.site-footer-shell` — that shell uses
+ *  `contain: layout`, which traps `position: fixed` and pins overlays to the footer.
+ */
 export default function DeferredSiteWidgets() {
   return (
-    <div className="site-footer-shell">
-      <Suspense fallback={<FooterPlaceholder />}>
-        <Footerbottom />
-      </Suspense>
+    <>
+      <div className="site-footer-shell">
+        <Suspense fallback={<FooterPlaceholder />}>
+          <Footerbottom />
+        </Suspense>
+      </div>
       <DeferredExtras />
-    </div>
+    </>
   );
 }

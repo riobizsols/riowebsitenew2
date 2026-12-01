@@ -2,6 +2,68 @@ const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const NAME_RE = /^[a-zA-Z][a-zA-Z\s.'-]*$/;
 const COUNTRY_RE = /^[a-zA-Z][a-zA-Z\s.'-]*$/;
 
+/** Consumer / personal inbox domains — work email only */
+const PERSONAL_EMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'yahoo.co.in',
+  'yahoo.co.uk',
+  'yahoo.in',
+  'ymail.com',
+  'rocketmail.com',
+  'hotmail.com',
+  'hotmail.co.uk',
+  'hotmail.in',
+  'outlook.com',
+  'outlook.in',
+  'live.com',
+  'live.in',
+  'msn.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'aol.com',
+  'protonmail.com',
+  'proton.me',
+  'pm.me',
+  'zoho.com',
+  'zohomail.com',
+  'gmx.com',
+  'gmx.net',
+  'mail.com',
+  'email.com',
+  'inbox.com',
+  'rediffmail.com',
+  'yandex.com',
+  'yandex.ru',
+  'mail.ru',
+  'qq.com',
+  '163.com',
+  '126.com',
+  'fastmail.com',
+  'tutanota.com',
+  'tuta.io',
+]);
+
+function getEmailDomain(email) {
+  const at = String(email).lastIndexOf('@');
+  if (at < 0) return '';
+  return String(email)
+    .slice(at + 1)
+    .trim()
+    .toLowerCase();
+}
+
+function isPersonalEmailDomain(domain) {
+  if (!domain) return false;
+  if (PERSONAL_EMAIL_DOMAINS.has(domain)) return true;
+  // Catch regional variants like yahoo.co.jp, hotmail.fr, outlook.de
+  return /^(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|aol|protonmail|proton|zoho|gmx|rediffmail|yandex)\./.test(
+    domain
+  );
+}
+
 /** National number length (without country code) */
 const PHONE_LIMITS = {
   "+91": { min: 10, max: 10, label: "10-digit Indian mobile" },
@@ -66,6 +128,10 @@ export function validateEmail(email) {
   if (!value) return "Work email is required.";
   if (value.length > 254) return "Email is too long.";
   if (!EMAIL_RE.test(value)) return "Enter a valid work email address.";
+  const domain = getEmailDomain(value);
+  if (isPersonalEmailDomain(domain)) {
+    return "Please use your official work email (not Gmail, Yahoo, Outlook, etc.).";
+  }
   return "";
 }
 

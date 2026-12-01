@@ -17,13 +17,20 @@ import {
   sanitizeCompanyInput,
 } from '../eam-landing/utils/formValidation';
 import { captureUtmParams } from '../eam-landing/utils/utm';
+import {
+  initCalendlyBookingListener,
+  openCalendlyPopup,
+} from '../eam-landing/utils/calendly';
 import { savePendingLead, redirectToThankYou } from '../../../utils/landingThankYou';
 import './OeeSimulatorApp.css';
 
 const LANDING_PATH = '/eam-production';
-const LEAD_POPUP_DELAY_MS = 7000;
 const OEE_GUIDE_PDF = '/pdfs/rio-eam-oee-calculator-guide.pdf';
 const OEE_GUIDE_TITLE = 'RIO EAM OEE Calculator Guide';
+/** Same Calendly booking link used by “Book a 20-minute Demo” on EAM landings. */
+const OEE_CALENDLY_URL =
+  process.env.REACT_APP_CALENDLY_URL ||
+  'https://calendly.com/tony-rozario-vs6w/30min';
 
 function AnimatedNumber({ value, decimals = 1, suffix = '' }) {
   const [display, setDisplay] = useState(value);
@@ -126,9 +133,18 @@ function LeadFormFields({
   result,
   industry,
   machine,
+  formIntent = 'guide',
+  formRef,
 }) {
+  const isExpert = formIntent === 'expert';
   return (
-    <form className="oee-sim-form" onSubmit={onLeadSubmit} noValidate>
+    <form
+      className="oee-sim-form"
+      onSubmit={onLeadSubmit}
+      noValidate
+      ref={formRef}
+      id="oee-lead-form"
+    >
       {result ? (
         <p className="oee-sim-lead-snapshot oee-sim-form-full">
           Your score: <strong>{result.oee}% OEE</strong>
@@ -136,6 +152,11 @@ function LeadFormFields({
           {machine ? ` · ${machine.name}` : ''}
         </p>
       ) : null}
+      <p className="oee-sim-form-intent oee-sim-form-full">
+        {isExpert
+          ? 'Talk to an expert — share your details and we’ll follow up.'
+          : 'Download the free OEE Calculator Guide — share a few details below.'}
+      </p>
       <label>
         <span>Full name</span>
         <input
@@ -187,9 +208,80 @@ function LeadFormFields({
         className="oee-sim-btn oee-sim-btn--primary oee-sim-form-submit"
         disabled={submitting}
       >
-        {submitting ? 'Preparing guide…' : 'Download free guide'}
+        {submitting
+          ? isExpert
+            ? 'Sending…'
+            : 'Preparing guide…'
+          : isExpert
+            ? 'Talk to an expert'
+            : 'Download free guide'}
       </button>
     </form>
+  );
+}
+
+function ScoreFollowUp({
+  onBookDemo,
+  onTalkExpert,
+  onDownloadGuide,
+  formIntent,
+  lead,
+  leadErrors,
+  leadError,
+  submitting,
+  onLeadChange,
+  onLeadSubmit,
+  result,
+  industry,
+  machine,
+  formRef,
+}) {
+  return (
+    <div className="oee-sim-followup">
+      <div className="oee-sim-cta-row">
+        <button type="button" className="oee-sim-btn oee-sim-btn--primary" onClick={onBookDemo}>
+          Book a demo
+        </button>
+        <button
+          type="button"
+          className={`oee-sim-btn oee-sim-btn--ghost${formIntent === 'expert' ? ' is-active' : ''}`}
+          onClick={onTalkExpert}
+        >
+          Talk to expert
+        </button>
+        <button
+          type="button"
+          className={`oee-sim-btn oee-sim-btn--ghost${formIntent === 'guide' ? ' is-active' : ''}`}
+          onClick={onDownloadGuide}
+        >
+          Download the free OEE guide
+        </button>
+      </div>
+      {formIntent ? (
+        <LeadFormFields
+          lead={lead}
+          leadErrors={leadErrors}
+          leadError={leadError}
+          submitting={submitting}
+          onLeadChange={onLeadChange}
+          onLeadSubmit={onLeadSubmit}
+          result={result}
+          industry={industry}
+          machine={machine}
+          formIntent={formIntent}
+          formRef={formRef}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function OeeToneBadge({ tone }) {
+  if (tone === 'mid') return null;
+  return (
+    <div className={`oee-sim-console-badge oee-sim-console-badge--${tone}`}>
+      {tone === 'good' ? 'Strong' : 'Critical'}
+    </div>
   );
 }
 
@@ -206,12 +298,11 @@ export default function OeeSimulatorApp() {
   const [leadErrors, setLeadErrors] = useState({});
   const [leadError, setLeadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [leadModalOpen, setLeadModalOpen] = useState(false);
-  const [tooltipOpen, setTooltipOpen] = useState(true);
+  const [formIntent, setFormIntent] = useState(null); // null | guide | expert
   const resultsRef = useRef(null);
   const modalResultsRef = useRef(null);
+  const formRef = useRef(null);
   const pendingScrollToResults = useRef(false);
-  const leadAutoShownRef = useRef(false);
   const setupOpen = Boolean(setupModalOpen && industryId && inputs);
 
   const industry = industryId ? getIndustry(industryId) : null;
@@ -252,32 +343,43 @@ export default function OeeSimulatorApp() {
     return () => window.clearTimeout(timer);
   }, [result, setupOpen]);
 
-  // After score is shown: float icon stays available; contact popup opens once after 7s.
   useEffect(() => {
-    if (!result) return;
-    if (leadAutoShownRef.current) return;
-
-    const timer = window.setTimeout(() => {
-      leadAutoShownRef.current = true;
-      setLeadModalOpen(true);
-    }, LEAD_POPUP_DELAY_MS);
-
-    return () => window.clearTimeout(timer);
-  }, [result]);
+    initCalendlyBookingListener();
+  }, []);
 
   useEffect(() => {
-    if (!leadModalOpen && !setupOpen) return undefined;
+    if (!setupOpen) return undefined;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [leadModalOpen, setupOpen]);
+  }, [setupOpen]);
 
   const resetLeadOffer = () => {
-    leadAutoShownRef.current = false;
-    setLeadModalOpen(false);
-    setTooltipOpen(true);
+    setFormIntent(null);
+    setLeadError('');
+    setLeadErrors({});
+  };
+
+  const scrollToLeadForm = () => {
+    window.setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 50);
+  };
+
+  const onBookDemo = () => {
+    openCalendlyPopup(captureUtmParams(), OEE_CALENDLY_URL);
+  };
+
+  const onTalkExpert = () => {
+    setFormIntent('expert');
+    scrollToLeadForm();
+  };
+
+  const onDownloadGuide = () => {
+    setFormIntent('guide');
+    scrollToLeadForm();
   };
 
   const pickIndustry = (id) => {
@@ -435,18 +537,7 @@ export default function OeeSimulatorApp() {
     publishInputs(inputs);
     setPhase('results');
     setSetupModalOpen(true);
-    leadAutoShownRef.current = false;
-    setLeadModalOpen(false);
-    setTooltipOpen(true);
-  };
-
-  const closeLeadModal = () => {
-    setLeadModalOpen(false);
-    setTooltipOpen(true);
-  };
-
-  const openLeadModal = () => {
-    setLeadModalOpen(true);
+    setFormIntent(null);
   };
 
   const validateLead = (form) => ({
@@ -485,6 +576,7 @@ export default function OeeSimulatorApp() {
       ? `OEE sim | industry=${industry?.label || '-'} | line=${line?.name || '-'} | machine=${machine?.name || '-'} | OEE=${result.oee}% A=${result.availability}% P=${result.performance}% Q=${result.quality}% | downtime=${result.downtime_minutes}m actual=${result.actual} defective=${result.defective}`
       : 'OEE sim | no run yet';
 
+    const isExpert = formIntent === 'expert';
     const payload = {
       fullName2: lead.fullName2,
       company2: lead.company2,
@@ -496,9 +588,11 @@ export default function OeeSimulatorApp() {
       sites: '1',
       assets: '100-500',
       product: 'EAM Production OEE',
-      request_type: 'guide',
+      request_type: isExpert ? 'demo' : 'guide',
       message: [
-        `Requested: ${OEE_GUIDE_TITLE}`,
+        isExpert
+          ? 'Requested: Talk to an OEE / Production expert'
+          : `Requested: ${OEE_GUIDE_TITLE}`,
         `Job title: ${lead.jobTitle.trim()}`,
         simSummary,
       ].join('\n'),
@@ -511,16 +605,41 @@ export default function OeeSimulatorApp() {
     try {
       savePendingLead({
         ...payload,
-        trackingEvent: 'eam_oee_guide_download',
-        guideDownloadUrl: OEE_GUIDE_PDF,
-        guideDownloadTitle: OEE_GUIDE_TITLE,
+        trackingEvent: isExpert ? 'eam_oee_talk_expert' : 'eam_oee_guide_download',
+        ...(isExpert
+          ? {}
+          : {
+              guideDownloadUrl: OEE_GUIDE_PDF,
+              guideDownloadTitle: OEE_GUIDE_TITLE,
+            }),
       });
       redirectToThankYou(LANDING_PATH);
     } catch (err) {
       console.error(err);
-      setLeadError('Unable to prepare your guide right now. Please try again.');
+      setLeadError(
+        isExpert
+          ? 'Unable to send your request right now. Please try again.'
+          : 'Unable to prepare your guide right now. Please try again.'
+      );
       setSubmitting(false);
     }
+  };
+
+  const followUpProps = {
+    onBookDemo,
+    onTalkExpert,
+    onDownloadGuide,
+    formIntent,
+    lead,
+    leadErrors,
+    leadError,
+    submitting,
+    onLeadChange,
+    onLeadSubmit,
+    result,
+    industry,
+    machine,
+    formRef,
   };
 
   const stepIndex = !industry ? 1 : phase === 'results' ? 3 : 2;
@@ -810,9 +929,7 @@ export default function OeeSimulatorApp() {
                         {line?.name} · {industry.label} · A × P × Q
                       </p>
                     </div>
-                    <div className={`oee-sim-console-badge oee-sim-console-badge--${oeeTone}`}>
-                      {oeeTone === 'good' ? 'Strong' : oeeTone === 'mid' ? 'Watch' : 'Critical'}
-                    </div>
+                    <OeeToneBadge tone={oeeTone} />
                   </div>
 
                   <div className="oee-sim-console-hero">
@@ -838,6 +955,8 @@ export default function OeeSimulatorApp() {
                       </div>
                     </div>
                   </div>
+
+                  <ScoreFollowUp {...followUpProps} />
 
                   <div className="oee-sim-apq oee-sim-apq--tiles">
                     <MetricBar
@@ -934,9 +1053,7 @@ export default function OeeSimulatorApp() {
                   {line?.name} · {industry.label}
                 </p>
               </div>
-              <div className={`oee-sim-console-badge oee-sim-console-badge--${oeeTone}`}>
-                {oeeTone === 'good' ? 'Strong' : oeeTone === 'mid' ? 'Watch' : 'Critical'}
-              </div>
+              <OeeToneBadge tone={oeeTone} />
             </div>
             <div className="oee-sim-console-hero">
               <Gauge pct={result.oee} tone={oeeTone} />
@@ -961,6 +1078,7 @@ export default function OeeSimulatorApp() {
                 </div>
               </div>
             </div>
+            <ScoreFollowUp {...followUpProps} />
             <div className="oee-sim-apq oee-sim-apq--tiles">
               <MetricBar
                 label="Availability"
@@ -987,84 +1105,6 @@ export default function OeeSimulatorApp() {
             </div>
           </div>
         </section>
-      ) : null}
-
-      {leadModalOpen ? (
-        <div
-          className="oee-sim-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="oee-lead-title"
-        >
-          <button
-            type="button"
-            className="oee-sim-modal-backdrop"
-            aria-label="Close"
-            onClick={closeLeadModal}
-          />
-          <div className="oee-sim-modal-panel">
-            <button
-              type="button"
-              className="oee-sim-modal-close"
-              onClick={closeLeadModal}
-              aria-label="Close form"
-            >
-              ×
-            </button>
-            <div className="oee-sim-modal-scroll">
-              <div className="oee-sim-modal-head">
-                <p className="oee-sim-kicker">Your score is ready</p>
-                <h2 id="oee-lead-title">Download the free OEE Calculator Guide</h2>
-                <p>
-                  Leave your name, work email, company, and job title to get the
-                  guide PDF — then keep exploring your OEE board.
-                </p>
-              </div>
-              <LeadFormFields
-                lead={lead}
-                leadErrors={leadErrors}
-                leadError={leadError}
-                submitting={submitting}
-                onLeadChange={onLeadChange}
-                onLeadSubmit={onLeadSubmit}
-                result={result}
-                industry={industry}
-                machine={machine}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {result && !leadModalOpen ? (
-        <div className="oee-sim-float">
-          {tooltipOpen ? (
-            <div className="oee-sim-float-tooltip" role="tooltip">
-              <span>Get the free OEE guide</span>
-              <button
-                type="button"
-                className="oee-sim-float-tooltip-close"
-                aria-label="Dismiss tip"
-                onClick={() => setTooltipOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-          ) : null}
-          <button
-            type="button"
-            className="oee-sim-float-btn"
-            onClick={openLeadModal}
-            aria-label="Download free OEE Calculator Guide"
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"
-              />
-            </svg>
-          </button>
-        </div>
       ) : null}
     </div>
   );

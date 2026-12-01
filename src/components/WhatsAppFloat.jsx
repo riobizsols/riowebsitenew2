@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FiSend } from 'react-icons/fi';
 import './WhatsAppFloat.css';
 import { getApiBaseUrl } from '../utils/urlHelper';
@@ -826,7 +827,7 @@ export default function WhatsAppFloat() {
             ? 'Your good name'
             : 'Type your message...';
 
-  return (
+  return createPortal(
     <>
       {isChatOpen && (
         <div
@@ -980,6 +981,7 @@ export default function WhatsAppFloat() {
           </span>
         </span>
       </button>
-    </>
+    </>,
+    document.body
   );
 }

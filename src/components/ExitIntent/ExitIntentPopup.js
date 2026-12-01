@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import '../../css/ExitIntent.css';
 import { trackCTAClick } from '../../services/visitorTracking';
@@ -207,7 +208,7 @@ const ExitIntentPopup = () => {
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="exit-intent-backdrop" role="dialog" aria-modal="true" aria-label="Stay in touch">
       <div className="exit-intent-modal">
         <button className="exit-intent-close" onClick={close} aria-label="Close">X</button>
@@ -230,7 +231,8 @@ const ExitIntentPopup = () => {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
