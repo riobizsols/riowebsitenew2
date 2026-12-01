@@ -7,7 +7,12 @@ import {
   defaultMachineForIndustry,
   inputsFromMachine,
 } from './data/industries';
-import { computeFromInputs, normalizeInputs, toneForPct } from './utils/oeeCalc';
+import {
+  computeFromInputs,
+  getOeeScoreBand,
+  normalizeInputs,
+  toneForPct,
+} from './utils/oeeCalc';
 import {
   validateFullName,
   validateCompany,
@@ -239,22 +244,44 @@ function ScoreFollowUp({
   return (
     <div className="oee-sim-followup">
       <div className="oee-sim-cta-row">
-        <button type="button" className="oee-sim-btn oee-sim-btn--primary" onClick={onBookDemo}>
-          Book a demo
+        <button
+          type="button"
+          className="oee-sim-cta-btn oee-sim-cta-btn--demo"
+          onClick={onBookDemo}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"
+            />
+          </svg>
+          Book a Demo
         </button>
         <button
           type="button"
-          className={`oee-sim-btn oee-sim-btn--ghost${formIntent === 'expert' ? ' is-active' : ''}`}
+          className={`oee-sim-cta-btn oee-sim-cta-btn--expert${formIntent === 'expert' ? ' is-active' : ''}`}
           onClick={onTalkExpert}
         >
-          Talk to expert
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M12 1a4 4 0 0 0-4 4v3H6.5A1.5 1.5 0 0 0 5 9.5v3A1.5 1.5 0 0 0 6.5 14H8v1a4 4 0 0 0 8 0v-1h1.5a1.5 1.5 0 0 0 1.5-1.5v-3A1.5 1.5 0 0 0 17.5 8H16V5a4 4 0 0 0-4-4zm-2 4a2 2 0 1 1 4 0v3h-4V5zm0 10v1a2 2 0 1 0 4 0v-1h-4z"
+            />
+          </svg>
+          Talk to an Expert
         </button>
         <button
           type="button"
-          className={`oee-sim-btn oee-sim-btn--ghost${formIntent === 'guide' ? ' is-active' : ''}`}
+          className={`oee-sim-cta-btn oee-sim-cta-btn--guide${formIntent === 'guide' ? ' is-active' : ''}`}
           onClick={onDownloadGuide}
         >
-          Download the free OEE guide
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-5.5-3.5L16 13h-2.5V9h-3v4H8l3.5 3.5z"
+            />
+          </svg>
+          Discover How to Boost OEE
         </button>
       </div>
       {formIntent ? (
@@ -276,11 +303,32 @@ function ScoreFollowUp({
   );
 }
 
-function OeeToneBadge({ tone }) {
-  if (tone === 'mid') return null;
+function OeeScoreBadge({ band }) {
+  if (!band || band.key === 'needs') return null;
   return (
-    <div className={`oee-sim-console-badge oee-sim-console-badge--${tone}`}>
-      {tone === 'good' ? 'Strong' : 'Critical'}
+    <div className={`oee-sim-console-badge oee-sim-console-badge--${band.key}`}>
+      <span aria-hidden="true">{band.emoji}</span> {band.label}
+    </div>
+  );
+}
+
+function OeeScoreMessage({ band, performanceOver100 }) {
+  if (!band) return null;
+  return (
+    <div className={`oee-sim-score-msg oee-sim-score-msg--${band.key}`}>
+      <p className="oee-sim-score-msg-title">
+        <span aria-hidden="true">{band.emoji}</span>
+        <strong>
+          {band.label}
+          <span className="oee-sim-score-msg-range"> ({band.range})</span>
+        </strong>
+      </p>
+      <p className="oee-sim-score-msg-body">{band.message}</p>
+      {performanceOver100 ? (
+        <p className="oee-sim-score-msg-note">
+          Performance math exceeds 100% — check ideal cycle time or actual counts.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -330,7 +378,8 @@ export default function OeeSimulatorApp() {
     () => (publishedInputs ? computeFromInputs(publishedInputs) : null),
     [publishedInputs]
   );
-  const oeeTone = result ? toneForPct(result.oee) : 'mid';
+  const oeeBand = result ? getOeeScoreBand(result.oee) : null;
+  const oeeTone = oeeBand?.tone || 'mid';
 
   useEffect(() => {
     if (!pendingScrollToResults.current || !result) return;
@@ -929,21 +978,16 @@ export default function OeeSimulatorApp() {
                         {line?.name} · {industry.label} · A × P × Q
                       </p>
                     </div>
-                    <OeeToneBadge tone={oeeTone} />
+                    <OeeScoreBadge band={oeeBand} />
                   </div>
 
                   <div className="oee-sim-console-hero">
                     <Gauge pct={result.oee} tone={oeeTone} />
                     <div className="oee-sim-headline">
-                      <p className={`oee-sim-verdict oee-sim-verdict--${oeeTone}`}>
-                        {result.performance_over_100
-                          ? 'Performance math exceeds 100% — check ideal cycle time or actual counts.'
-                          : result.oee >= 85
-                            ? 'Strong shift — Availability, Performance and Quality are aligned.'
-                            : result.oee >= 65
-                              ? 'Mid-pack — downtime or scrap is pulling the score down.'
-                              : 'Heavy losses — most of the OEE gap is visible in A, P or Q.'}
-                      </p>
+                      <OeeScoreMessage
+                        band={oeeBand}
+                        performanceOver100={result.performance_over_100}
+                      />
                       <div className="oee-sim-console-formula">
                         <span>{result.availability}% A</span>
                         <span>×</span>
@@ -1053,20 +1097,15 @@ export default function OeeSimulatorApp() {
                   {line?.name} · {industry.label}
                 </p>
               </div>
-              <OeeToneBadge tone={oeeTone} />
+              <OeeScoreBadge band={oeeBand} />
             </div>
             <div className="oee-sim-console-hero">
               <Gauge pct={result.oee} tone={oeeTone} />
               <div className="oee-sim-headline">
-                <p className={`oee-sim-verdict oee-sim-verdict--${oeeTone}`}>
-                  {result.performance_over_100
-                    ? 'Performance math exceeds 100% — check ideal cycle time or actual counts.'
-                    : result.oee >= 85
-                      ? 'Strong shift — Availability, Performance and Quality are aligned.'
-                      : result.oee >= 65
-                        ? 'Mid-pack — downtime or scrap is pulling the score down.'
-                        : 'Heavy losses — most of the OEE gap is visible in A, P or Q.'}
-                </p>
+                <OeeScoreMessage
+                  band={oeeBand}
+                  performanceOver100={result.performance_over_100}
+                />
                 <div className="oee-sim-console-formula">
                   <span>{result.availability}% A</span>
                   <span>×</span>

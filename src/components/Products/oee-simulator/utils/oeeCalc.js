@@ -122,3 +122,53 @@ export function toneForPct(n, good = 85, mid = 65) {
   if (v >= mid) return 'mid';
   return 'low';
 }
+
+/**
+ * OEE score messaging bands for the landing console.
+ * <70 Critical · 70–79 Needs Improvement · 80–89 Good · 90–100 Excellent
+ */
+export function getOeeScoreBand(oee) {
+  const v = Number(oee) || 0;
+  if (v >= 90) {
+    return {
+      key: 'excellent',
+      emoji: '🔵',
+      label: 'Excellent',
+      range: '90–100%',
+      tone: 'excellent',
+      message:
+        'Your machine is performing at excellent efficiency! Discover how RIO EAM can help you maintain this performance consistently. Book a demo!',
+    };
+  }
+  if (v >= 80) {
+    return {
+      key: 'good',
+      emoji: '🟢',
+      label: 'Good',
+      range: '80–89%',
+      tone: 'good',
+      message:
+        'Your machine is performing well! Explore opportunities to further optimize production and increase efficiency. Book a demo!',
+    };
+  }
+  if (v >= 70) {
+    return {
+      key: 'needs',
+      emoji: '🟠',
+      label: 'Needs Improvement',
+      range: '70–79%',
+      tone: 'mid',
+      message:
+        'Your machine has room for improvement. Discover how to reduce production losses and improve performance. Book a demo!',
+    };
+  }
+  return {
+    key: 'critical',
+    emoji: '🔴',
+    label: 'Critical',
+    range: 'Below 70%',
+    tone: 'low',
+    message:
+      "Your machine's OEE is low. Let us help you identify the issues and improve efficiency. Book a demo today!",
+  };
+}
