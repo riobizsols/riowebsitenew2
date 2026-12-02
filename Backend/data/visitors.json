@@ -66,22 +66,6 @@
       "pagesVisited": [
         {
           "page": "Production OEE | RIO EAM | Riobizsols",
-          "timestamp": "2026-12-01T05:25:14.732Z"
-        },
-        {
-          "page": "App Load",
-          "timestamp": "2026-12-01T05:25:16.021Z"
-        },
-        {
-          "page": "RIO BizSols | Enterprise Software & AI Business Solutions",
-          "timestamp": "2026-12-01T05:26:00.164Z"
-        },
-        {
-          "page": "App Load",
-          "timestamp": "2026-12-01T05:30:40.605Z"
-        },
-        {
-          "page": "Production OEE | RIO EAM | Riobizsols",
           "timestamp": "2026-12-01T06:00:08.336Z"
         },
         {
@@ -102,7 +86,23 @@
         },
         {
           "page": "App Load",
-          "timestamp": "2026-12-01T06:13:44.939Z",
+          "timestamp": "2026-12-01T06:13:44.939Z"
+        },
+        {
+          "page": "RIO BizSols | Enterprise Software & AI Business Solutions",
+          "timestamp": "2026-12-02T08:52:03.238Z"
+        },
+        {
+          "page": "Production OEE | RIO EAM | Riobizsols",
+          "timestamp": "2026-12-02T08:52:10.423Z"
+        },
+        {
+          "page": "App Load",
+          "timestamp": "2026-12-02T08:52:11.235Z"
+        },
+        {
+          "page": "Production OEE | RIO EAM | Riobizsols",
+          "timestamp": "2026-12-02T08:52:12.192Z",
           "data": {
             "url": "http://localhost:3000/eam-production#industries",
             "title": "Production OEE | RIO EAM | Riobizsols"
@@ -112,7 +112,7 @@
       "servicesInterested": [],
       "engagementScore": 0,
       "scrollDepth": 100,
-      "timeOnSite": 22710198,
+      "timeOnSite": 22806065,
       "formSubmitted": true,
       "ctaClicked": [
         {
@@ -137,7 +137,7 @@
         }
       ]
     },
-    "lastActivity": "2026-12-01T06:13:44.939Z",
+    "lastActivity": "2026-12-02T08:52:12.193Z",
     "createdAt": "2026-05-12T11:46:31.381Z"
   },
   {

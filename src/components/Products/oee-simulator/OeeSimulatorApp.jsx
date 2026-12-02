@@ -281,7 +281,7 @@ function ScoreFollowUp({
               d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zm-5.5-3.5L16 13h-2.5V9h-3v4H8l3.5 3.5z"
             />
           </svg>
-          Discover How to Boost OEE
+          Download free OEE guide
         </button>
       </div>
       {formIntent ? (
